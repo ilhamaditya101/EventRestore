@@ -11,7 +11,7 @@ messages:
   restore-all-success: "&aYour saved items have been restored."
   lock-success: "&cStored GUI has been locked."
   unlock-success: "&aStored GUI has been unlocked."
-  admin-usage: "&e/event admin <player> | lock | unlock | restore <player>"
+  admin-usage: "&e/event admin <player> | kits | lock | unlock | restore <player>"
   admin-restore-usage: "&e/event admin restore <player>"
   player-not-online: "&cThat player must be online."
   admin-restored: "&aRestored inventory for %player%."

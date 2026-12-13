@@ -226,10 +226,31 @@ public final class EventRestore extends JavaPlugin implements Listener, CommandE
         StoredInventory saved = storage.get(p.getUniqueId());
         if (saved == null || !saved.hasItems()) { p.sendMessage(msg("no-stored-items")); return; }
         PlayerInventory inv = p.getInventory();
-        for (int i = 0; i < Math.min(36, saved.contents.length); i++)
-            if (valid(saved.contents[i])) inv.addItem(cloneItem(saved.contents[i]));
-        for (ItemStack armor : saved.armor) if (valid(armor)) inv.addItem(cloneItem(armor));
-        if (valid(saved.offhand)) inv.addItem(cloneItem(saved.offhand));
+        for (int i = 0; i < Math.min(36, saved.contents.length); i++) {
+            if (valid(saved.contents[i])) {
+                Map<Integer, ItemStack> left = inv.addItem(cloneItem(saved.contents[i]));
+                for (ItemStack overflow : left.values()) p.getWorld().dropItemNaturally(p.getLocation(), overflow);
+            }
+        }
+        ItemStack[] armor = cloneArray(saved.armor);
+        for (int i = 0; i < Math.min(4, armor.length); i++) {
+            if (!valid(armor[i])) continue;
+            if (!valid(inv.getArmorContents()[i])) {
+                ItemStack[] current = inv.getArmorContents();
+                current[i] = cloneItem(armor[i]);
+                inv.setArmorContents(current);
+            } else {
+                Map<Integer, ItemStack> left = inv.addItem(cloneItem(armor[i]));
+                for (ItemStack overflow : left.values()) p.getWorld().dropItemNaturally(p.getLocation(), overflow);
+            }
+        }
+        if (valid(saved.offhand)) {
+            if (!valid(inv.getItemInOffHand())) inv.setItemInOffHand(cloneItem(saved.offhand));
+            else {
+                Map<Integer, ItemStack> left = inv.addItem(cloneItem(saved.offhand));
+                for (ItemStack overflow : left.values()) p.getWorld().dropItemNaturally(p.getLocation(), overflow);
+            }
+        }
         storage.remove(p.getUniqueId());
         save(p.getUniqueId());
         p.updateInventory();

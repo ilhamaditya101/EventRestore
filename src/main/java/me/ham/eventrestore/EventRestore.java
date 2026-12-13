@@ -279,7 +279,10 @@ public final class EventRestore extends JavaPlugin implements Listener, CommandE
     }
 
     @EventHandler public void onClose(org.bukkit.event.inventory.InventoryCloseEvent e) {
-        if (e.getPlayer() instanceof Player p) sessions.remove(p.getUniqueId());
+        if (e.getPlayer() instanceof Player p) {
+            MenuSession session = sessions.get(p.getUniqueId());
+            if (session != null && e.getInventory() == session.inventory) sessions.remove(p.getUniqueId());
+        }
     }
     @EventHandler public void onQuit(PlayerQuitEvent e) {
         sessions.remove(e.getPlayer().getUniqueId());

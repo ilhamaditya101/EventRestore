@@ -271,10 +271,6 @@ public final class EventRestore extends JavaPlugin implements Listener, CommandE
 
     private void openKitEditor(Player admin) {
         Inventory gui = Bukkit.createInventory(null, 54, title("gui.kit-editor.title", "&8Kit Editor"));
-        for (int i = 0; i < 36; i++) {
-            ItemStack item = kits.getItemStack("items." + i);
-            if (valid(item)) gui.setItem(i, cloneItem(item));
-        }
         for (int i = 0; i < 54; i++) {
             if (i == 49 || i == 51) continue;
             ItemStack item = kits.getItemStack("items." + i);
@@ -314,8 +310,11 @@ public final class EventRestore extends JavaPlugin implements Listener, CommandE
             ItemStack item = gui.getItem(i);
             if (!valid(item)) continue;
             String armorType = armorType(item.getType());
-            if (armorType != null) kits.set("armor." + armorType, item.clone());
-            else kits.set("items." + i, item.clone());
+            if (armorType != null && !valid(kits.getItemStack("armor." + armorType))) {
+                kits.set("armor." + armorType, item.clone());
+            } else {
+                kits.set("items." + i, item.clone());
+            }
         }
         kits.set("offhand", null);
         saveKits();

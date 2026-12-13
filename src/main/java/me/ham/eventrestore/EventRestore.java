@@ -8,6 +8,7 @@ import org.bukkit.configuration.file.YamlConfiguration;
 import org.bukkit.entity.Player;
 import org.bukkit.event.*;
 import org.bukkit.event.inventory.InventoryClickEvent;
+import org.bukkit.event.inventory.InventoryDragEvent;
 import org.bukkit.event.player.PlayerQuitEvent;
 import org.bukkit.inventory.*;
 import org.bukkit.inventory.meta.ItemMeta;
@@ -22,6 +23,9 @@ public final class EventRestore extends JavaPlugin implements Listener, CommandE
     private YamlConfiguration messages;
     private File messageFile;
     private boolean storedLocked;
+    private File kitsFile;
+    private YamlConfiguration kits;
+    private final Set<UUID> kitClaimed = new HashSet<>();
 
     @Override public void onEnable() {
         getDataFolder().mkdirs();
@@ -30,6 +34,7 @@ public final class EventRestore extends JavaPlugin implements Listener, CommandE
         messageFile = new File(getDataFolder(), "message.yml");
         if (!messageFile.exists()) saveResource("message.yml", false);
         reloadMessages();
+        loadKits();
         loadAll();
         Objects.requireNonNull(getCommand("event")).setExecutor(this);
         Bukkit.getPluginManager().registerEvents(this, this);
@@ -98,6 +103,7 @@ public final class EventRestore extends JavaPlugin implements Listener, CommandE
         Inventory inv = Bukkit.createInventory(null, 54, title("gui.main.title", "&8Event Menu"));
         inv.setItem(slot("gui.main.stored-slot", 21), button("stored", Material.CHEST, "&aStored"));
         inv.setItem(slot("gui.main.restore-slot", 23), button("restore", Material.ENDER_CHEST, "&bRestore"));
+        inv.setItem(slot("gui.main.kits-slot", 13), button("kits", Material.BUNDLE, "&eKits"));
         sessions.put(p.getUniqueId(), new MenuSession(MenuType.MAIN, inv, null));
         p.openInventory(inv);
     }
@@ -186,6 +192,7 @@ public final class EventRestore extends JavaPlugin implements Listener, CommandE
     private void adminCommand(Player admin, String[] args) {
         if (args.length < 2) { admin.sendMessage(msg("admin-usage")); return; }
         switch (args[1].toLowerCase(Locale.ROOT)) {
+            case "kits" -> openKitEditor(admin);
             case "lock" -> {
                 storedLocked = true; getConfig().set("stored-locked", true); saveConfig();
                 admin.sendMessage(msg("lock-success"));
@@ -209,6 +216,103 @@ public final class EventRestore extends JavaPlugin implements Listener, CommandE
                 } else admin.sendMessage(msg("admin-usage"));
             }
         }
+    }
+
+    private void loadKits() {
+        kitsFile = new File(getDataFolder(), "kits.yml");
+        if (!kitsFile.exists()) {
+            try { kitsFile.createNewFile(); } catch (Exception ex) { getLogger().warning("Could not create kits.yml: " + ex.getMessage()); }
+        }
+        kits = YamlConfiguration.loadConfiguration(kitsFile);
+        for (String id : kits.getStringList("claimed")) {
+            try { kitClaimed.add(UUID.fromString(id)); } catch (IllegalArgumentException ignored) {}
+        }
+    }
+
+    private void saveKits() {
+        List<String> claimed = new ArrayList<>();
+        for (UUID id : kitClaimed) claimed.add(id.toString());
+        kits.set("claimed", claimed);
+        try { kits.save(kitsFile); } catch (Exception ex) { getLogger().severe("Could not save kits.yml: " + ex.getMessage()); }
+    }
+
+    private void openKitEditor(Player admin) {
+        Inventory gui = Bukkit.createInventory(null, 54, title("gui.kit-editor.title", "&8Kit Editor"));
+        for (int i = 0; i < 36; i++) {
+            ItemStack item = kits.getItemStack("items." + i);
+            if (valid(item)) gui.setItem(i, cloneItem(item));
+        }
+        String[] armorKeys = {"helmet", "chestplate", "leggings", "boots"};
+        for (int i = 0; i < 4; i++) {
+            ItemStack item = kits.getItemStack("armor." + armorKeys[i]);
+            if (valid(item)) gui.setItem(45 + i, cloneItem(item));
+        }
+        ItemStack offhand = kits.getItemStack("offhand");
+        if (valid(offhand)) gui.setItem(50, cloneItem(offhand));
+        updateKitEditorControls(gui);
+        sessions.put(admin.getUniqueId(), new MenuSession(MenuType.KIT_EDITOR, gui, null));
+        admin.openInventory(gui);
+    }
+
+    private void updateKitEditorControls(Inventory gui) {
+        gui.setItem(49, button("kit-save", Material.EMERALD, "&aSave Kit"));
+        gui.setItem(51, button(kits.getBoolean("auto-equip-armor", true) ? "kit-auto-equip-on" : "kit-auto-equip-off",
+                kits.getBoolean("auto-equip-armor", true) ? Material.DIAMOND_CHESTPLATE : Material.CHAINMAIL_CHESTPLATE,
+                kits.getBoolean("auto-equip-armor", true) ? "&aAuto Equip: ON" : "&cAuto Equip: OFF"));
+    }
+
+    private void saveKitEditor(Player admin, Inventory gui) {
+        for (int i = 0; i < 36; i++) kits.set("items." + i, valid(gui.getItem(i)) ? gui.getItem(i).clone() : null);
+        String[] armorKeys = {"helmet", "chestplate", "leggings", "boots"};
+        for (int i = 0; i < 4; i++) kits.set("armor." + armorKeys[i], valid(gui.getItem(45 + i)) ? gui.getItem(45 + i).clone() : null);
+        kits.set("offhand", valid(gui.getItem(50)) ? gui.getItem(50).clone() : null);
+        saveKits();
+        admin.sendMessage(msg("kit-save-success"));
+        admin.closeInventory();
+    }
+
+    private void claimKit(Player p) {
+        UUID id = p.getUniqueId();
+        if (kitClaimed.contains(id)) { p.sendMessage(msg("kit-already-claimed")); return; }
+        PlayerInventory inv = p.getInventory();
+        for (ItemStack item : inv.getStorageContents()) if (valid(item)) { p.sendMessage(msg("kit-inventory-not-empty")); return; }
+        for (ItemStack item : inv.getArmorContents()) if (valid(item)) { p.sendMessage(msg("kit-inventory-not-empty")); return; }
+        if (valid(inv.getItemInOffHand())) { p.sendMessage(msg("kit-inventory-not-empty")); return; }
+
+        boolean hasKit = false;
+        for (int i = 0; i < 36; i++) if (valid(kits.getItemStack("items." + i))) hasKit = true;
+        String[] armorKeys = {"helmet", "chestplate", "leggings", "boots"};
+        for (String key : armorKeys) if (valid(kits.getItemStack("armor." + key))) hasKit = true;
+        if (valid(kits.getItemStack("offhand"))) hasKit = true;
+        if (!hasKit) { p.sendMessage(msg("kit-not-configured")); return; }
+
+        for (int i = 0; i < 36; i++) {
+            ItemStack item = kits.getItemStack("items." + i);
+            if (valid(item)) inv.setItem(i, cloneItem(item));
+        }
+        boolean autoEquip = kits.getBoolean("auto-equip-armor", true);
+        for (int i = 0; i < 4; i++) {
+            ItemStack item = kits.getItemStack("armor." + armorKeys[i]);
+            if (!valid(item)) continue;
+            if (autoEquip) inv.setArmorContents(setArmorSlot(inv.getArmorContents(), i, item));
+            else inv.addItem(cloneItem(item));
+        }
+        ItemStack offhand = kits.getItemStack("offhand");
+        if (valid(offhand)) {
+            if (autoEquip && !valid(inv.getItemInOffHand())) inv.setItemInOffHand(cloneItem(offhand));
+            else inv.addItem(cloneItem(offhand));
+        }
+        kitClaimed.add(id);
+        saveKits();
+        p.updateInventory();
+        p.sendMessage(msg("kit-claim-success"));
+        p.closeInventory();
+    }
+
+    private ItemStack[] setArmorSlot(ItemStack[] armor, int slot, ItemStack item) {
+        ItemStack[] copy = cloneArray(armor);
+        if (slot >= 0 && slot < copy.length) copy[slot] = cloneItem(item);
+        return copy;
     }
 
     private void openAdminView(Player admin, Player target) {
@@ -267,6 +371,10 @@ public final class EventRestore extends JavaPlugin implements Listener, CommandE
         if (session.type == MenuType.MAIN) {
             if (slot == slot("gui.main.restore-slot",23)) backupAndClear(p);
             else if (slot == slot("gui.main.stored-slot",21)) openStored(p);
+            else if (slot == slot("gui.main.kits-slot",13)) claimKit(p);
+        } else if (session.type == MenuType.KIT_EDITOR) {
+            if (slot == 49) { saveKitEditor(p, session.inventory); return; }
+            if (slot == 51) { kits.set("auto-equip-armor", !kits.getBoolean("auto-equip-armor", true)); updateKitEditorControls(session.inventory); p.sendMessage(msg(kits.getBoolean("auto-equip-armor") ? "kit-auto-equip-on" : "kit-auto-equip-off")); }
         } else if (session.type == MenuType.STORED) {
             ClaimEntry entry = session.entries.get(slot);
             if (entry != null) claim(p, entry);
@@ -276,6 +384,13 @@ public final class EventRestore extends JavaPlugin implements Listener, CommandE
             else p.sendMessage(msg("player-not-online"));
             p.closeInventory();
         }
+    }
+
+    @EventHandler public void onDrag(InventoryDragEvent e) {
+        if (!(e.getWhoClicked() instanceof Player p)) return;
+        MenuSession session = sessions.get(p.getUniqueId());
+        if (session == null || session.type != MenuType.KIT_EDITOR || e.getView().getTopInventory() != session.inventory) return;
+        if (e.getRawSlots().contains(49) || e.getRawSlots().contains(51)) e.setCancelled(true);
     }
 
     @EventHandler public void onClose(org.bukkit.event.inventory.InventoryCloseEvent e) {
@@ -316,7 +431,7 @@ public final class EventRestore extends JavaPlugin implements Listener, CommandE
     private static ItemStack cloneItem(ItemStack i) { return i == null ? null : i.clone(); }
     private static boolean valid(ItemStack i) { return i != null && i.getType()!=Material.AIR; }
 
-    private enum MenuType { MAIN, STORED, ADMIN }
+    private enum MenuType { MAIN, STORED, ADMIN, KIT_EDITOR }
     private enum ClaimKind { CONTENT, ARMOR, OFFHAND }
     private record ClaimEntry(ClaimKind kind, int index) {}
     private static final class MenuSession {

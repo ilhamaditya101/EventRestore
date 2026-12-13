@@ -13,6 +13,13 @@ Paper 1.20.1 / Java 17.
 - `/event admin unlock` unlocks Stored.
 - `/event admin <player>` inspects an online player's saved items.
 - `/event admin restore <player>` restores saved items to an online player.
+- `/event admin kits` opens the kit editor. Put regular items in slots 0–35, armor in slots 45–48 (boots to helmet), offhand in slot 50, then click Save Kit (slot 49). Toggle Auto Equip (slot 51) to choose whether armor/offhand are equipped automatically.
+
+## Kits
+- The Kits button is in the main menu at slot 13.
+- Players can claim the kit only once per UUID.
+- The entire inventory, armor and offhand must be empty before claiming.
+- Kit contents and claim history are stored in `kits.yml`.
 
 ## Configuration
 All messages, GUI titles, item names, lore, materials and slots are configurable in `plugins/EventRestore/message.yml`.

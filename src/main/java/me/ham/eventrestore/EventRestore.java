@@ -295,18 +295,23 @@ public final class EventRestore extends JavaPlugin implements Listener, CommandE
             ItemStack item = kits.getItemStack("armor." + armorKeys[i]);
             if (!valid(item)) continue;
             if (autoEquip) inv.setArmorContents(setArmorSlot(inv.getArmorContents(), i, item));
-            else inv.addItem(cloneItem(item));
+            else giveKitItem(p, item);
         }
         ItemStack offhand = kits.getItemStack("offhand");
         if (valid(offhand)) {
             if (autoEquip && !valid(inv.getItemInOffHand())) inv.setItemInOffHand(cloneItem(offhand));
-            else inv.addItem(cloneItem(offhand));
+            else giveKitItem(p, offhand);
         }
         kitClaimed.add(id);
         saveKits();
         p.updateInventory();
         p.sendMessage(msg("kit-claim-success"));
         p.closeInventory();
+    }
+
+    private void giveKitItem(Player p, ItemStack item) {
+        Map<Integer, ItemStack> leftovers = p.getInventory().addItem(cloneItem(item));
+        for (ItemStack leftover : leftovers.values()) p.getWorld().dropItemNaturally(p.getLocation(), leftover);
     }
 
     private ItemStack[] setArmorSlot(ItemStack[] armor, int slot, ItemStack item) {
@@ -367,6 +372,7 @@ public final class EventRestore extends JavaPlugin implements Listener, CommandE
         if (session == null || e.getView().getTopInventory() != session.inventory) return;
 
         if (session.type == MenuType.KIT_EDITOR) {
+            if (e.isShiftClick() && e.getClickedInventory() != session.inventory) { e.setCancelled(true); return; }
             if (e.getClickedInventory() == session.inventory) {
                 int rawSlot = e.getRawSlot();
                 if (rawSlot == 49 || rawSlot == 51) {

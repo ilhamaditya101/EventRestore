@@ -8,10 +8,12 @@ messages:
   stored-locked: "&cStored is currently locked by an administrator."
   inventory-full: "&cYour inventory is full. The item remains stored."
   claim-success: "&aItem claimed successfully."
+  claim-all-success: "&aClaimed %amount% stored item stack(s)."
+  kit-reset-success: "&aKit claim status reset. All players can claim the kit again."
   restore-all-success: "&aYour saved items have been restored."
   lock-success: "&cStored GUI has been locked."
   unlock-success: "&aStored GUI has been unlocked."
-  admin-usage: "&e/event admin <player> | kits | lock | unlock | restore <player>"
+  admin-usage: "&e/event admin <player> | kits [reset] | lock | unlock | restore <player>"
   admin-restore-usage: "&e/event admin restore <player>"
   player-not-online: "&cThat player must be online."
   admin-restored: "&aRestored inventory for %player%."
@@ -50,6 +52,12 @@ gui:
         - "&7Claim the event equipment."
         - "&cCan only be claimed once."
         - "&eYour entire inventory must be empty."
+    claim-all:
+      material: "HOPPER"
+      name: "&a&lCLAIM ALL"
+      lore:
+        - "&7Claim all available stored items."
+        - "&eClick to claim everything."
     kit-save:
       material: "EMERALD"
       name: "&a&lSAVE KIT"

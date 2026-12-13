@@ -242,7 +242,7 @@ public final class EventRestore extends JavaPlugin implements Listener, CommandE
             ItemStack item = kits.getItemStack("items." + i);
             if (valid(item)) gui.setItem(i, cloneItem(item));
         }
-        String[] armorKeys = {"helmet", "chestplate", "leggings", "boots"};
+        String[] armorKeys = {"boots", "leggings", "chestplate", "helmet"};
         for (int i = 0; i < 4; i++) {
             ItemStack item = kits.getItemStack("armor." + armorKeys[i]);
             if (valid(item)) gui.setItem(45 + i, cloneItem(item));
@@ -263,7 +263,7 @@ public final class EventRestore extends JavaPlugin implements Listener, CommandE
 
     private void saveKitEditor(Player admin, Inventory gui) {
         for (int i = 0; i < 36; i++) kits.set("items." + i, valid(gui.getItem(i)) ? gui.getItem(i).clone() : null);
-        String[] armorKeys = {"helmet", "chestplate", "leggings", "boots"};
+        String[] armorKeys = {"boots", "leggings", "chestplate", "helmet"};
         for (int i = 0; i < 4; i++) kits.set("armor." + armorKeys[i], valid(gui.getItem(45 + i)) ? gui.getItem(45 + i).clone() : null);
         kits.set("offhand", valid(gui.getItem(50)) ? gui.getItem(50).clone() : null);
         saveKits();
@@ -365,6 +365,23 @@ public final class EventRestore extends JavaPlugin implements Listener, CommandE
         if (!(e.getWhoClicked() instanceof Player p)) return;
         MenuSession session = sessions.get(p.getUniqueId());
         if (session == null || e.getView().getTopInventory() != session.inventory) return;
+
+        if (session.type == MenuType.KIT_EDITOR) {
+            if (e.getClickedInventory() == session.inventory) {
+                int rawSlot = e.getRawSlot();
+                if (rawSlot == 49 || rawSlot == 51) {
+                    e.setCancelled(true);
+                    if (rawSlot == 49) saveKitEditor(p, session.inventory);
+                    else {
+                        kits.set("auto-equip-armor", !kits.getBoolean("auto-equip-armor", true));
+                        updateKitEditorControls(session.inventory);
+                        p.sendMessage(msg(kits.getBoolean("auto-equip-armor") ? "kit-auto-equip-on" : "kit-auto-equip-off"));
+                    }
+                }
+            }
+            return;
+        }
+
         e.setCancelled(true);
         if (e.getClickedInventory() != session.inventory) return;
         int slot = e.getRawSlot();
@@ -372,9 +389,6 @@ public final class EventRestore extends JavaPlugin implements Listener, CommandE
             if (slot == slot("gui.main.restore-slot",23)) backupAndClear(p);
             else if (slot == slot("gui.main.stored-slot",21)) openStored(p);
             else if (slot == slot("gui.main.kits-slot",13)) claimKit(p);
-        } else if (session.type == MenuType.KIT_EDITOR) {
-            if (slot == 49) { saveKitEditor(p, session.inventory); return; }
-            if (slot == 51) { kits.set("auto-equip-armor", !kits.getBoolean("auto-equip-armor", true)); updateKitEditorControls(session.inventory); p.sendMessage(msg(kits.getBoolean("auto-equip-armor") ? "kit-auto-equip-on" : "kit-auto-equip-off")); }
         } else if (session.type == MenuType.STORED) {
             ClaimEntry entry = session.entries.get(slot);
             if (entry != null) claim(p, entry);

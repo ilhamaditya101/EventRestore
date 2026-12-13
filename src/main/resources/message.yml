@@ -1,0 +1,51 @@
+messages:
+  player-only: "&cOnly players can use this command."
+  no-permission: "&cYou don't have permission."
+  already-stored: "&cYou already have stored items. Claim them first."
+  nothing-to-restore: "&eYour inventory is empty."
+  restore-success: "&aYour inventory, armor and offhand have been stored."
+  no-stored-items: "&eYou don't have any stored items."
+  stored-locked: "&cStored is currently locked by an administrator."
+  inventory-full: "&cYour inventory is full. The item remains stored."
+  claim-success: "&aItem claimed successfully."
+  restore-all-success: "&aYour saved items have been restored."
+  lock-success: "&cStored GUI has been locked."
+  unlock-success: "&aStored GUI has been unlocked."
+  admin-usage: "&e/event admin <player> | lock | unlock | restore <player>"
+  admin-restore-usage: "&e/event admin restore <player>"
+  player-not-online: "&cThat player must be online."
+  admin-restored: "&aRestored inventory for %player%."
+
+gui:
+  main:
+    title: "&8Event Menu"
+    stored-slot: 21
+    restore-slot: 23
+  items:
+    stored:
+      material: "CHEST"
+      name: "&a&lSTORED"
+      lore:
+        - "&7Open your saved items."
+        - "&eClick to view and claim."
+    restore:
+      material: "ENDER_CHEST"
+      name: "&b&lRESTORE"
+      lore:
+        - "&7Store your inventory, armor"
+        - "&7and offhand for the event."
+        - "&eClick to continue."
+    admin-restore:
+      material: "CHEST"
+      name: "&aRestore All"
+      lore:
+        - "&7Restore all saved items."
+  stored:
+    title: "&8Stored Items"
+    # Map the 36 player inventory slots to GUI slots, in order.
+    content-slots: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35]
+    helmet-slot: 45
+    chestplate-slot: 46
+    leggings-slot: 47
+    boots-slot: 48
+    offhand-slot: 50

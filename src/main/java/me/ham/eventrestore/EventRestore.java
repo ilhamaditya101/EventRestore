@@ -277,7 +277,7 @@ public final class EventRestore extends JavaPlugin implements Listener, CommandE
         PlayerInventory inv = p.getInventory();
         for (ItemStack item : inv.getStorageContents()) if (valid(item)) { p.sendMessage(msg("kit-inventory-not-empty")); return; }
         for (ItemStack item : inv.getArmorContents()) if (valid(item)) { p.sendMessage(msg("kit-inventory-not-empty")); return; }
-        if (valid(inv.getItemInOffHand())) { p.sendMessage(msg("kit-inventory-not-empty")); return; }
+        if (valid(inv.getItemInOffHand()) || valid(p.getItemOnCursor())) { p.sendMessage(msg("kit-inventory-not-empty")); return; }
 
         boolean hasKit = false;
         for (int i = 0; i < 36; i++) if (valid(kits.getItemStack("items." + i))) hasKit = true;

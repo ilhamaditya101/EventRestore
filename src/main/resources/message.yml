@@ -15,12 +15,20 @@ messages:
   admin-restore-usage: "&e/event admin restore <player>"
   player-not-online: "&cThat player must be online."
   admin-restored: "&aRestored inventory for %player%."
+  kit-already-claimed: "&cYou have already claimed the kit."
+  kit-inventory-not-empty: "&cEmpty your entire inventory, armor and offhand before claiming the kit."
+  kit-not-configured: "&cThe kit has not been configured yet."
+  kit-claim-success: "&aKit claimed successfully. This kit can only be claimed once."
+  kit-save-success: "&aKit configuration saved."
+  kit-auto-equip-on: "&aAuto equip armor: ON."
+  kit-auto-equip-off: "&cAuto equip armor: OFF."
 
 gui:
   main:
     title: "&8Event Menu"
     stored-slot: 21
     restore-slot: 23
+    kits-slot: 13
   items:
     stored:
       material: "CHEST"
@@ -35,11 +43,37 @@ gui:
         - "&7Store your inventory, armor"
         - "&7and offhand for the event."
         - "&eClick to continue."
+    kits:
+      material: "BUNDLE"
+      name: "&e&lKITS"
+      lore:
+        - "&7Claim the event equipment."
+        - "&cCan only be claimed once."
+        - "&eYour entire inventory must be empty."
+    kit-save:
+      material: "EMERALD"
+      name: "&a&lSAVE KIT"
+      lore:
+        - "&7Save the configured kit."
+    kit-auto-equip-on:
+      material: "DIAMOND_CHESTPLATE"
+      name: "&a&lAUTO EQUIP: ON"
+      lore:
+        - "&7Armor is equipped automatically."
+        - "&eClick to turn off."
+    kit-auto-equip-off:
+      material: "CHAINMAIL_CHESTPLATE"
+      name: "&c&lAUTO EQUIP: OFF"
+      lore:
+        - "&7Armor is given as inventory items."
+        - "&eClick to turn on."
     admin-restore:
       material: "CHEST"
       name: "&aRestore All"
       lore:
         - "&7Restore all saved items."
+  kit-editor:
+    title: "&8Kit Editor"
   stored:
     title: "&8Stored Items"
     # Map the 36 player inventory slots to GUI slots, in order.

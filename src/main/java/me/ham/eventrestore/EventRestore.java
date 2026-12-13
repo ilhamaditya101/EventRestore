@@ -163,8 +163,31 @@ public final class EventRestore extends JavaPlugin implements Listener, CommandE
             gui.setItem(offhandSlot, cloneItem(saved.offhand));
             entries.put(offhandSlot, new ClaimEntry(ClaimKind.OFFHAND, 0));
         }
+        gui.setItem(49, button("claim-all", Material.HOPPER, "&a&lCLAIM ALL"));
         sessions.put(p.getUniqueId(), new MenuSession(MenuType.STORED, gui, entries));
         p.openInventory(gui);
+    }
+
+    private void claimAll(Player p) {
+        StoredInventory saved = storage.get(p.getUniqueId());
+        if (saved == null) return;
+        int claimed = 0;
+        for (int i = 0; i < saved.contents.length; i++) {
+            if (valid(saved.contents[i]) && addStoredItem(p, saved.contents[i])) { saved.contents[i] = null; claimed++; }
+        }
+        for (int i = 0; i < saved.armor.length; i++) {
+            if (valid(saved.armor[i]) && addStoredItem(p, saved.armor[i])) { saved.armor[i] = null; claimed++; }
+        }
+        if (valid(saved.offhand) && addStoredItem(p, saved.offhand)) { saved.offhand = null; claimed++; }
+        save(p.getUniqueId());
+        if (claimed == 0) p.sendMessage(msg("inventory-full"));
+        else p.sendMessage(color(msg("claim-all-success").replace("%amount%", String.valueOf(claimed))));
+        p.closeInventory();
+        Bukkit.getScheduler().runTask(this, () -> openStored(p));
+    }
+
+    private boolean addStoredItem(Player p, ItemStack item) {
+        return p.getInventory().addItem(cloneItem(item)).isEmpty();
     }
 
     private void claim(Player p, ClaimEntry entry) {
@@ -192,7 +215,13 @@ public final class EventRestore extends JavaPlugin implements Listener, CommandE
     private void adminCommand(Player admin, String[] args) {
         if (args.length < 2) { admin.sendMessage(msg("admin-usage")); return; }
         switch (args[1].toLowerCase(Locale.ROOT)) {
-            case "kits" -> openKitEditor(admin);
+            case "kits" -> {
+                if (args.length >= 3 && args[2].equalsIgnoreCase("reset")) {
+                    kitClaimed.clear();
+                    saveKits();
+                    admin.sendMessage(msg("kit-reset-success"));
+                } else openKitEditor(admin);
+            }
             case "lock" -> {
                 storedLocked = true; getConfig().set("stored-locked", true); saveConfig();
                 admin.sendMessage(msg("lock-success"));
@@ -242,13 +271,21 @@ public final class EventRestore extends JavaPlugin implements Listener, CommandE
             ItemStack item = kits.getItemStack("items." + i);
             if (valid(item)) gui.setItem(i, cloneItem(item));
         }
-        String[] armorKeys = {"boots", "leggings", "chestplate", "helmet"};
-        for (int i = 0; i < 4; i++) {
-            ItemStack item = kits.getItemStack("armor." + armorKeys[i]);
-            if (valid(item)) gui.setItem(45 + i, cloneItem(item));
+        for (int i = 0; i < 54; i++) {
+            if (i == 49 || i == 51) continue;
+            ItemStack item = kits.getItemStack("items." + i);
+            if (valid(item)) gui.setItem(i, cloneItem(item));
         }
-        ItemStack offhand = kits.getItemStack("offhand");
-        if (valid(offhand)) gui.setItem(50, cloneItem(offhand));
+        String[] armorKeys = {"boots", "leggings", "chestplate", "helmet"};
+        for (String key : armorKeys) {
+            ItemStack item = kits.getItemStack("armor." + key);
+            if (valid(item)) {
+                for (int i = 0; i < 54; i++) {
+                    if (i == 49 || i == 51) continue;
+                    if (!valid(gui.getItem(i))) { gui.setItem(i, cloneItem(item)); break; }
+                }
+            }
+        }
         updateKitEditorControls(gui);
         sessions.put(admin.getUniqueId(), new MenuSession(MenuType.KIT_EDITOR, gui, null));
         admin.openInventory(gui);
@@ -262,13 +299,33 @@ public final class EventRestore extends JavaPlugin implements Listener, CommandE
     }
 
     private void saveKitEditor(Player admin, Inventory gui) {
-        for (int i = 0; i < 36; i++) kits.set("items." + i, valid(gui.getItem(i)) ? gui.getItem(i).clone() : null);
+        for (int i = 0; i < 54; i++) {
+            if (i == 49 || i == 51) continue;
+            kits.set("items." + i, null);
+        }
         String[] armorKeys = {"boots", "leggings", "chestplate", "helmet"};
-        for (int i = 0; i < 4; i++) kits.set("armor." + armorKeys[i], valid(gui.getItem(45 + i)) ? gui.getItem(45 + i).clone() : null);
-        kits.set("offhand", valid(gui.getItem(50)) ? gui.getItem(50).clone() : null);
+        for (String key : armorKeys) kits.set("armor." + key, null);
+        for (int i = 0; i < 54; i++) {
+            if (i == 49 || i == 51) continue;
+            ItemStack item = gui.getItem(i);
+            if (!valid(item)) continue;
+            String armorType = armorType(item.getType());
+            if (armorType != null) kits.set("armor." + armorType, item.clone());
+            else kits.set("items." + i, item.clone());
+        }
+        kits.set("offhand", null);
         saveKits();
         admin.sendMessage(msg("kit-save-success"));
         admin.closeInventory();
+    }
+
+    private String armorType(Material material) {
+        String name = material.name();
+        if (name.endsWith("_BOOTS")) return "boots";
+        if (name.endsWith("_LEGGINGS")) return "leggings";
+        if (name.endsWith("_CHESTPLATE")) return "chestplate";
+        if (name.endsWith("_HELMET") || material == Material.TURTLE_HELMET) return "helmet";
+        return null;
     }
 
     private void claimKit(Player p) {
@@ -280,15 +337,14 @@ public final class EventRestore extends JavaPlugin implements Listener, CommandE
         if (valid(inv.getItemInOffHand()) || valid(p.getItemOnCursor())) { p.sendMessage(msg("kit-inventory-not-empty")); return; }
 
         boolean hasKit = false;
-        for (int i = 0; i < 36; i++) if (valid(kits.getItemStack("items." + i))) hasKit = true;
+        for (int i = 0; i < 54; i++) if (valid(kits.getItemStack("items." + i))) hasKit = true;
         String[] armorKeys = {"helmet", "chestplate", "leggings", "boots"};
         for (String key : armorKeys) if (valid(kits.getItemStack("armor." + key))) hasKit = true;
-        if (valid(kits.getItemStack("offhand"))) hasKit = true;
         if (!hasKit) { p.sendMessage(msg("kit-not-configured")); return; }
 
-        for (int i = 0; i < 36; i++) {
+        for (int i = 0; i < 54; i++) {
             ItemStack item = kits.getItemStack("items." + i);
-            if (valid(item)) inv.setItem(i, cloneItem(item));
+            if (valid(item)) giveKitItem(p, item);
         }
         boolean autoEquip = kits.getBoolean("auto-equip-armor", true);
         for (int i = 0; i < 4; i++) {
@@ -296,11 +352,6 @@ public final class EventRestore extends JavaPlugin implements Listener, CommandE
             if (!valid(item)) continue;
             if (autoEquip) inv.setArmorContents(setArmorSlot(inv.getArmorContents(), i, item));
             else giveKitItem(p, item);
-        }
-        ItemStack offhand = kits.getItemStack("offhand");
-        if (valid(offhand)) {
-            if (autoEquip && !valid(inv.getItemInOffHand())) inv.setItemInOffHand(cloneItem(offhand));
-            else giveKitItem(p, offhand);
         }
         kitClaimed.add(id);
         saveKits();
@@ -396,8 +447,11 @@ public final class EventRestore extends JavaPlugin implements Listener, CommandE
             else if (slot == slot("gui.main.stored-slot",21)) openStored(p);
             else if (slot == slot("gui.main.kits-slot",13)) claimKit(p);
         } else if (session.type == MenuType.STORED) {
-            ClaimEntry entry = session.entries.get(slot);
-            if (entry != null) claim(p, entry);
+            if (slot == 49) claimAll(p);
+            else {
+                ClaimEntry entry = session.entries.get(slot);
+                if (entry != null) claim(p, entry);
+            }
         } else if (session.type == MenuType.ADMIN && slot == 49 && session.target != null) {
             Player target = Bukkit.getPlayer(session.target);
             if (target != null) restoreAll(target);

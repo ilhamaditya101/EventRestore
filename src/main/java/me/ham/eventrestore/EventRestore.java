@@ -187,7 +187,12 @@ public final class EventRestore extends JavaPlugin implements Listener, CommandE
     }
 
     private boolean addStoredItem(Player p, ItemStack item) {
-        return p.getInventory().addItem(cloneItem(item)).isEmpty();
+        PlayerInventory inventory = p.getInventory();
+        Inventory simulated = Bukkit.createInventory(null, 36);
+        simulated.setContents(cloneArray(inventory.getStorageContents()));
+        if (!simulated.addItem(cloneItem(item)).isEmpty()) return false;
+        inventory.setStorageContents(simulated.getContents());
+        return true;
     }
 
     private void claim(Player p, ClaimEntry entry) {
@@ -199,8 +204,7 @@ public final class EventRestore extends JavaPlugin implements Listener, CommandE
             case OFFHAND -> saved.offhand;
         };
         if (!valid(item)) return;
-        Map<Integer, ItemStack> left = p.getInventory().addItem(cloneItem(item));
-        if (!left.isEmpty()) { p.sendMessage(msg("inventory-full")); return; }
+        if (!addStoredItem(p, item)) { p.sendMessage(msg("inventory-full")); return; }
         switch (entry.kind) {
             case CONTENT -> saved.contents[entry.index] = null;
             case ARMOR -> saved.armor[entry.index] = null;
@@ -338,7 +342,7 @@ public final class EventRestore extends JavaPlugin implements Listener, CommandE
 
         boolean hasKit = false;
         for (int i = 0; i < 54; i++) if (valid(kits.getItemStack("items." + i))) hasKit = true;
-        String[] armorKeys = {"helmet", "chestplate", "leggings", "boots"};
+        String[] armorKeys = {"boots", "leggings", "chestplate", "helmet"};
         for (String key : armorKeys) if (valid(kits.getItemStack("armor." + key))) hasKit = true;
         if (!hasKit) { p.sendMessage(msg("kit-not-configured")); return; }
 
